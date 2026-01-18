@@ -22,8 +22,13 @@ const UserSchema = new Schema({
     },
     role: {
         type: String,
-        enum: ['CUSTOMER', 'PROVIDER'],
+        enum: ['CUSTOMER', 'PROVIDER', 'ADMIN'],
         default: 'CUSTOMER',
+    },
+    status: {
+        type: String,
+        enum: ['PENDING', 'APPROVED', 'BLOCKED'],
+        default: 'PENDING',
     },
     balance: {
         type: Number,

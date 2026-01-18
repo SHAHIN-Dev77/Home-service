@@ -4,10 +4,11 @@ import { authOptions } from '../../../auth/[...nextauth]/route';
 import dbConnect from '@/lib/db';
 import ServiceRequest from '@/models/ServiceRequest';
 import User from '@/models/User';
+import Category from '@/models/Category';
 
 export async function POST(
     req: Request,
-    { params }: { params: Promise<{ id: string }> } // Params is a Promise in Next 15
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const session = await getServerSession(authOptions);
@@ -18,19 +19,27 @@ export async function POST(
         const { id } = await params;
         await dbConnect();
 
-        // 1. Check User Balance
+        // 1. Check Provider Status
         const user = await User.findById((session.user as any).id);
-        if (!user || user.balance < 100) {
-            return NextResponse.json({ message: 'Insufficient balance. Please recharge via bKash.' }, { status: 402 });
+        if (!user || user.status !== 'APPROVED') {
+            return NextResponse.json({ message: 'Your account is pending approval or blocked.' }, { status: 403 });
         }
 
-        // 2. Check Request Limits
+        // 2. Check Request and Category for Price
         const request = await ServiceRequest.findById(id).populate('createdBy', 'name phone');
         if (!request) {
             return NextResponse.json({ message: 'Request not found' }, { status: 404 });
         }
 
-        // Check if already revealed to this user
+        // Get Category Lead Price
+        const categoryData = await Category.findOne({ name: request.category });
+        const leadPrice = categoryData?.leadPrice || 100;
+
+        if (user.balance < leadPrice) {
+            return NextResponse.json({ message: `Insufficient balance. This lead costs ৳ ${leadPrice}.` }, { status: 402 });
+        }
+
+        // 3. Check Limits
         const isAlreadyRevealed = request.revealedTo.includes(user._id);
         if (isAlreadyRevealed) {
             return NextResponse.json({ message: 'Already unlocked', request }, { status: 200 });
@@ -40,12 +49,10 @@ export async function POST(
             return NextResponse.json({ message: 'This request has already reached the maximum of 3 providers.' }, { status: 403 });
         }
 
-        // 3. Process Transaction (Simulated)
-        // Deduct 100
-        user.balance -= 100;
+        // 4. Process Transaction
+        user.balance -= leadPrice;
         await user.save();
 
-        // Add to revealed
         request.revealedTo.push(user._id);
         await request.save();
 

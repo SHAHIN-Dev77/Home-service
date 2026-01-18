@@ -39,9 +39,9 @@ export default function Home() {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
             <CategoryCard icon={Wrench} label="AC" />
             <CategoryCard icon={BookOpen} label="Tutor" />
-            <CategoryCard icon={Zap} label="Electrical" />
-            <CategoryCard icon={Droplet} label="Plumbing" />
-            <CategoryCard icon={Truck} label="Shifting" />
+            <CategoryCard icon={Zap} label="Electrician" />
+            <CategoryCard icon={Droplet} label="Plumber" />
+            <CategoryCard icon={Truck} label="Home Shifting" />
             <CategoryCard icon={MoreHorizontal} label="Others" />
           </div>
         </div>

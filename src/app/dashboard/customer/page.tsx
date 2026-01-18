@@ -5,6 +5,13 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { PlusCircle, Clock, MapPin, MessageSquare, DollarSign } from 'lucide-react';
 
+interface Category {
+    _id: string;
+    name: string;
+    questions: { id: string, label: string, options: string[] }[];
+    leadPrice: number;
+}
+
 interface Request {
     _id: string;
     title: string;
@@ -46,37 +53,6 @@ interface Quotation {
     };
 }
 
-const CATEGORY_QUESTIONS: Record<string, { id: string, label: string, options: string[] }[]> = {
-    'AC': [
-        { id: 'serviceType', label: '1️⃣ Type of AC Service', options: ['New AC Installation', 'AC Servicing', 'AC Repair', 'Gas Refill', 'AC Uninstall'] },
-        { id: 'acType', label: '2️⃣ AC Type', options: ['Split AC', 'Window AC', 'Cassette AC'] },
-        { id: 'buildingType', label: '3️⃣ Building Type', options: ['Residential House', 'Apartment', 'Office', 'Shop / Commercial'] },
-        { id: 'totalFloors', label: '4️⃣ Total Number of Floors in Building', options: ['1 Floor', '2 Floors', '3–5 Floors', '6–10 Floors', '10+ Floors'] },
-        { id: 'targetFloor', label: '5️⃣ Which Floor Is the Service Needed?', options: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor', '4th Floor or Above'] },
-        { id: 'outdoorLocation', label: '6️⃣ AC Outdoor Unit Location', options: ['Inside Balcony', 'Outside Wall', 'Roof Top', 'Not Sure'] },
-        { id: 'liftAvailable', label: '7️⃣ Lift Available?', options: ['Yes', 'No'] },
-    ],
-    'Electrical': [
-        { id: 'workType', label: '1️⃣ Type of Electrical Work', options: ['New Wiring', 'Switch / Socket Repair', 'Fan Installation', 'Light Installation', 'DB / MCB Problem', 'Short Circuit Issue'] },
-        { id: 'propertyType', label: '2️⃣ Property Type', options: ['House', 'Apartment', 'Office', 'Shop'] },
-        { id: 'workLocation', label: '3️⃣ Work Location', options: ['Inside Room', 'Outside Area', 'Whole House'] },
-        { id: 'urgency', label: '4️⃣ Urgency Level', options: ['Normal', 'Urgent (Today)', 'Emergency'] },
-    ],
-    'Plumbing': [
-        { id: 'problemType', label: '1️⃣ Plumbing Problem Type', options: ['Water Leakage', 'Pipe Installation', 'Basin / Sink Repair', 'Toilet Commode Repair', 'Water Tank Issue', 'Blockage / Choking'] },
-        { id: 'workArea', label: '2️⃣ Area of Work', options: ['Bathroom', 'Kitchen', 'Roof', 'Outside Drain Line'] },
-        { id: 'floor', label: '3️⃣ Building Floor', options: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor or Above'] },
-        { id: 'waterSupply', label: '4️⃣ Water Supply Type', options: ['WASA', 'Submersible Pump', 'Overhead Tank'] },
-    ],
-    'Shifting': [
-        { id: 'shiftingType', label: '1️⃣ Shifting Type', options: ['Home Shifting', 'Office Shifting', 'Single Room Shifting'] },
-        { id: 'fromFloor', label: '2️⃣ From Location Floor', options: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor', '4th Floor or Above'] },
-        { id: 'toFloor', label: '3️⃣ To Location Floor', options: ['Ground Floor', '1st Floor', '2nd Floor', '3rd Floor', '4th Floor or Above'] },
-        { id: 'liftAvailable', label: '4️⃣ Lift Available?', options: ['Yes (Both Places)', 'Yes (One Place)', 'No'] },
-        { id: 'items', label: '5️⃣ Items to Shift', options: ['Few Items', 'Medium (1–2 Rooms)', 'Full House'] },
-    ]
-};
-
 const COMMON_QUESTIONS = [
     { id: 'preferredTime', label: 'Preferred Service Time', options: ['Morning (9am–12pm)', 'Afternoon (12pm–4pm)', 'Evening (4pm–8pm)'] }
 ];
@@ -86,13 +62,14 @@ export default function CustomerDashboard() {
     const router = useRouter();
     const [requests, setRequests] = useState<Request[]>([]);
     const [quotations, setQuotations] = useState<Quotation[]>([]);
+    const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
 
     // Form State
     const [formData, setFormData] = useState({
         title: '',
-        category: 'AC',
+        category: '',
         description: '',
         location: '',
         details: {} as Record<string, string>,
@@ -113,6 +90,16 @@ export default function CustomerDashboard() {
         const quoteRes = await fetch('/api/quotations');
         if (quoteRes.ok) {
             setQuotations(await quoteRes.json());
+        }
+
+        // Fetch Categories
+        const catRes = await fetch('/api/admin/categories');
+        if (catRes.ok) {
+            const catData = await catRes.json();
+            setCategories(catData);
+            if (catData.length > 0) {
+                setFormData(prev => ({ ...prev, category: catData[0].name }));
+            }
         }
 
         setLoading(false);
@@ -139,14 +126,16 @@ export default function CustomerDashboard() {
 
         if (res.ok) {
             setShowForm(false);
-            setFormData({ title: '', category: 'AC', description: '', location: '', details: {} });
+            setFormData({ title: '', category: categories[0]?.name || '', description: '', location: '', details: {} });
             fetchData();
         } else {
             alert('Failed to create request');
         }
     };
 
-    if (loading) return <div className="p-8 text-center">Loading...</div>;
+    if (loading) return <div className="p-8 text-center">Loading Dashboard...</div>;
+
+    const selectedCategory = categories.find(c => c.name === formData.category);
 
     return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -170,8 +159,8 @@ export default function CustomerDashboard() {
                                 <label className="block text-sm font-medium text-gray-700">Category</label>
                                 <select className="w-full mt-1 border-gray-300 rounded-lg shadow-sm p-3 border focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all font-medium"
                                     value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value, details: {} })}>
-                                    {['AC', 'Electrical', 'Plumbing', 'Shifting', 'Tutor', 'Other'].map(c => (
-                                        <option key={c} value={c}>{c}</option>
+                                    {categories.map(c => (
+                                        <option key={c._id} value={c.name}>{c.name}</option>
                                     ))}
                                 </select>
                             </div>
@@ -183,9 +172,9 @@ export default function CustomerDashboard() {
                         </div>
 
                         {/* Category Specific Questions */}
-                        {CATEGORY_QUESTIONS[formData.category] && (
+                        {selectedCategory && selectedCategory.questions.length > 0 && (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
-                                {CATEGORY_QUESTIONS[formData.category].map(q => (
+                                {selectedCategory.questions.map(q => (
                                     <div key={q.id}>
                                         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">{q.label}</label>
                                         <select

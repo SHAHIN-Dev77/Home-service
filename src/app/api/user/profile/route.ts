@@ -23,6 +23,7 @@ export async function GET(req: Request) {
             email: user.email,
             balance: user.balance,
             role: user.role,
+            status: user.status,
             expertise: user.expertise
         });
     } catch (error: any) {

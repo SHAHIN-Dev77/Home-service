@@ -36,8 +36,17 @@ export default function Navbar() {
                             </>
                         ) : (
                             <div className="flex items-center space-x-4">
+                                {session.user.role === 'ADMIN' && (
+                                    <Link
+                                        href="/dashboard/admin"
+                                        className="text-blue-600 hover:text-blue-700 px-3 py-2 rounded-md text-sm font-bold"
+                                    >
+                                        Admin Panel
+                                    </Link>
+                                )}
                                 <Link
-                                    href={session.user.role === 'PROVIDER' ? '/dashboard/provider' : '/dashboard/customer'}
+                                    href={session.user.role === 'PROVIDER' ? '/dashboard/provider' :
+                                        session.user.role === 'ADMIN' ? '/dashboard/admin' : '/dashboard/customer'}
                                     className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium"
                                 >
                                     Dashboard

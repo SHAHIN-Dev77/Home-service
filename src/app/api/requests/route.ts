@@ -34,11 +34,12 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
     try {
         const session = await getServerSession(authOptions);
-        // Allow providers to see list. Customers maybe see their own?
-        // For now, let's allow generic access but filter fields based on role if needed.
-        // MVP: Providers see all OPEN requests.
-
         await dbConnect();
+
+        // Check if user is an APPROVED provider if they are trying to access marketplace
+        const user = session ? await User.findById((session.user as any).id) : null;
+        const isApprovedProvider = user?.role === 'PROVIDER' && user?.status === 'APPROVED';
+        const isAdmin = user?.role === 'ADMIN';
 
         const { searchParams } = new URL(req.url);
         const mode = searchParams.get('mode'); // 'my-requests' or default 'marketplace'
@@ -49,16 +50,15 @@ export async function GET(req: Request) {
             return NextResponse.json(requests);
         }
 
-        // Marketplace logic (for Providers)
-        // Exclude Closed?
-        const requests = await ServiceRequest.find({ status: 'OPEN' })
-            .populate('createdBy', 'name phone') // Maybe hide name until unlocked?
-            .sort({ createdAt: -1 });
+        // Marketplace logic
+        // Only allow APPROVED providers or ADMINs to see the marketplace
+        if (!isApprovedProvider && !isAdmin) {
+            return NextResponse.json({ message: 'Only approved providers can access the marketplace' }, { status: 403 });
+        }
 
-        // We might want to mask some data here if not unlocking, but for now send basic info.
-        // The specifics (phone, full address) might be in description/location? 
-        // Usually location is "Dhaka", description is "Need AC fixed". Phone is on User profile?
-        // We didn't put phone in User schema yet!
+        const requests = await ServiceRequest.find({ status: 'OPEN' })
+            .populate('createdBy', 'name phone')
+            .sort({ createdAt: -1 });
 
         return NextResponse.json(requests);
     } catch (error: any) {
